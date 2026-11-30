@@ -1,0 +1,84 @@
+name: Validate
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate manifest.json
+        run: |
+          node -e '
+            const m = require("./manifest.json");
+            if (m.manifest_version !== 3) throw new Error("manifest_version must be 3");
+            if (!m.background || !m.background.service_worker) throw new Error("missing background.service_worker");
+            if (!Array.isArray(m.host_permissions)) throw new Error("missing host_permissions");
+            for (const p of ["icons/icon16.png", "icons/icon48.png", "icons/icon128.png"]) {
+              if (!require("fs").existsSync(p)) throw new Error("missing icon: " + p);
+            }
+            console.log("manifest ok:", m.name, m.version);
+          '
+
+      - name: Syntax check JavaScript
+        run: |
+          for f in *.js; do
+            node --check "$f"
+            echo "ok: $f"
+          done
+
+      - name: Check asset references in panel.html
+        run: |
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync("panel.html", "utf8");
+            const re = /(?:src|href)="([^"#]+)"/g;
+            const refs = [];
+            let m;
+            while ((m = re.exec(html)) !== null) {
+              const p = m[1];
+              if (/^(https?:|data:)/.test(p)) continue;
+              if (!refs.includes(p)) refs.push(p);
+            }
+            const missing = refs.filter((p) => !fs.existsSync(p));
+            if (missing.length) {
+              console.error("missing assets:", missing.join(", "));
+              process.exit(1);
+            }
+            console.log("assets ok:", refs.join(", "));
+          '
+
+      - name: Reject underscore-prefixed entries
+        run: |
+          found=$(find . -path ./.git -prune -o -name '_*' -print)
+          if [ -n "$found" ]; then
+            echo "Chrome reserves names starting with '_':"
+            echo "$found"
+            exit 1
+          fi
+          echo "no reserved names"
+
+      - name: Build zip
+        run: pwsh -NoProfile -File build.ps1 -OutputDirectory dist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bing-search-helper-zip
+          path: dist/*.zip
+          if-no-files-found: error

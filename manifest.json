@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Bing 搜索任务助手",
+  "version": "1.1.0",
+  "description": "按真人节奏在 Bing 上逐个搜索关键词，支持一键抓取微博热搜 / 百度热搜当关键词。",
+  "minimum_chrome_version": "102",
+  "permissions": ["scripting", "storage"],
+  "host_permissions": [
+    "https://*.bing.com/*",
+    "https://tophub.today/*",
+    "https://top.baidu.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "打开 Bing 搜索任务助手",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}
